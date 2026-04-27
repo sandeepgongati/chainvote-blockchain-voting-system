@@ -1,86 +1,47 @@
-# ChainVote - Blockchain-Based Online Voting System
+# Blockchain-Based Online Voting System
 
-ChainVote is a full-stack portfolio project for secure digital elections. It showcases a polished React frontend, Node.js/Express API, Solidity smart contract, Ganache/Ethereum local chain workflow, JWT authentication, voter registration, organizer election creation, immutable vote receipts, and a built-in AI election assistant.
+ChainVote is a full-stack blockchain-based voting application designed to provide a secure, transparent, and tamper-proof digital election experience. It combines a modern React frontend with a Node.js/Express backend and Ethereum smart contracts to ensure that every vote is recorded immutably.
 
-## Highlights
+The system also includes an integrated AI-powered assistant that helps users understand voting workflows, election details, and system features in a simple and interactive way.
 
-- Voter and election-organizer login/register flows
-- Advanced React dashboard with live elections, candidates, turnout metrics, and audit trail
-- Voter-only ballot casting with one-vote-per-election logic in the API and Solidity contract
-- Organizer tools to create elections, close voting, and announce winners
-- Solidity smart contract for election creation, voter eligibility, candidate management, voting, and events
-- Ganache + Hardhat deployment script
-- Node/Express backend with JWT, bcrypt, CORS, receipt tracking, and optional OpenAI-powered assistant
-- Browser fallback demo so the frontend still looks complete without a running backend
+Overview
 
-## Tech Stack
+ChainVote supports different user roles such as Admin, Organizer, and Voter, each with specific permissions. Organizers can create and manage elections, while voters can securely cast their votes.
 
-- Frontend: React, Vite, JavaScript, HTML, CSS, lucide-react
-- Backend: Node.js, Express.js, JWT, bcryptjs
-- Blockchain: Solidity, Ethereum, Hardhat, Ganache
-- AI: OpenAI API when `OPENAI_API_KEY` is configured, local assistant fallback otherwise
+The application ensures that each voter can vote only once per election, and all votes are recorded on the blockchain, making them transparent and impossible to modify.
 
-## Project Structure
+A dynamic dashboard provides real-time insights into elections, including candidate details, participation metrics, and audit trails.
 
-```text
-frontend/          React voting portal
-backend-node/      Node.js/Express API for auth, elections, voting, receipts, AI assistant
-smart-contracts/   Solidity contract, Hardhat config, Ganache deployment script
-backend/           Existing Spring Boot project kept for reference
-docs/              Deployment notes from the previous project
-```
+Key Features
+Secure login and registration with role-based access (Admin, Organizer, Voter)
+Blockchain-based voting with one-vote-per-user enforcement
+Smart contract implementation for election creation, voting, and result tracking
+Real-time React dashboard with elections, candidates, and analytics
+Immutable vote records stored on the Ethereum blockchain
+Node.js/Express backend with JWT authentication and secure APIs
+Integrated AI chatbot for assisting users with voting and system queries
+Fallback demo mode to showcase UI without a running backend
+Technologies Used and How They Work Together
 
-## Run Locally
+ChainVote is built using a layered architecture where each technology plays a specific role:
 
-### 1. Frontend
+React (Frontend):
+Provides the user interface for login, dashboards, voting, and election management. It dynamically updates data and interacts with backend APIs.
+Node.js & Express (Backend):
+Handles authentication, user roles, election management, and communication between the frontend and blockchain.
+JWT & bcrypt:
+Secure user authentication and password encryption to protect user data.
+Solidity & Ethereum (Blockchain):
+Smart contracts manage elections, verify voter eligibility, enforce voting rules, and store votes immutably.
+Ganache & Hardhat:
+Used for local blockchain development, testing, and deploying smart contracts.
+AI Chatbot (OpenAI Integration):
+Provides an in-app assistant that helps users understand voting processes, election status, and system features.
+If an API key is available, it uses OpenAI for intelligent responses. Otherwise, it falls back to a local assistant that delivers predefined, context-aware answers.
+How the system works
 
-```powershell
-cd frontend
-npm install
-npm run dev
-```
+When a user logs in, the backend authenticates them using JWT and assigns access based on their role.
 
-Frontend runs at `http://localhost:5173`.
+Organizers can create elections, define candidates, and control voting status. When a voter casts a vote, the request is validated by the backend and then recorded through the smart contract on the blockchain. This ensures that the vote is secure, transparent, and cannot be altered.
 
-### 2. Node/Express Backend
-
-```powershell
-cd backend-node
-copy .env.example .env
-npm install
-npm run dev
-```
-
-API runs at `http://localhost:4000`.
-
-Demo accounts:
-
-| Role | Email | Password |
-| --- | --- | --- |
-| Admin | admin@chainvote.dev | Admin@123 |
-| Organizer | officer@chainvote.dev | Officer@123 |
-| Voter | voter@chainvote.dev | Voter@123 |
-
-### 3. Smart Contract With Ganache
-
-Start Ganache on `http://127.0.0.1:7545`, then:
-
-```powershell
-cd smart-contracts
-npm install
-npm run compile
-npm run deploy:ganache
-```
-
-Copy the deployed contract address into `backend-node/.env` as `VOTING_CONTRACT_ADDRESS`.
-
-## AI ChatBot
-
-The homepage and dashboard include ChatBot with an "Ask About Voting" search box. Without an API key, it uses a platform-aware local fallback for realistic answers about voters, organizers, audit trails, winners, blockchain receipts, and deployment. To enable real LLM responses:
-
-```text
-OPENAI_API_KEY=your_key_here
-```
-
-Then restart the backend.
-
+The frontend continuously fetches and displays updated election data, including participation and results. At the same time, the AI chatbot assists users by answering questions about voting, system usage, and election processes, making the platform easier to understand and use.
