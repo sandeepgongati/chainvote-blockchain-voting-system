@@ -1,616 +1,749 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { createRoot } from 'react-dom/client';
-import { ArrowRight, BriefcaseBusiness, CalendarDays, CheckCircle2, KanbanSquare, Lock, LogOut, Plus, ShieldCheck, Sparkles, UserPlus, Users } from 'lucide-react';
+import {
+  Activity,
+  ArrowRight,
+  BadgeCheck,
+  BarChart3,
+  Bot,
+  CheckCircle2,
+  ChevronRight,
+  CircleDollarSign,
+  ClipboardCheck,
+  Fingerprint,
+  Gavel,
+  KeyRound,
+  Landmark,
+  Lock,
+  LogOut,
+  MessageSquareText,
+  Network,
+  Plus,
+  ScanFace,
+  ShieldCheck,
+  Sparkles,
+  UserPlus,
+  Users,
+  Vote,
+  Wallet,
+} from 'lucide-react';
 import './styles.css';
 
-const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8080';
-const DEMO_MODE = import.meta.env.VITE_DEMO_MODE === 'true';
+const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:4000';
+
+const initialStore = {
+  users: [
+    {
+      id: 'u-admin',
+      name: 'SandeepGongati',
+      email: 'admin@chainvote.dev',
+      password: 'Admin@123',
+      role: 'admin',
+      wallet: '0xA1B2...9F40',
+      verified: true,
+    },
+    {
+      id: 'u-officer',
+      name: 'Election Officer',
+      email: 'officer@chainvote.dev',
+      password: 'Officer@123',
+      role: 'organizer',
+      wallet: '0x7B84...1CE2',
+      verified: true,
+    },
+    {
+      id: 'u-voter',
+      name: 'Verified Voter',
+      email: 'voter@chainvote.dev',
+      password: 'Voter@123',
+      role: 'voter',
+      wallet: '0x91ED...A044',
+      verified: true,
+    },
+  ],
+  elections: [
+    {
+      id: 'el-2026',
+      title: 'United States Presidential Election 2028',
+      organizer: 'National Election Commission',
+      category: 'Presidential',
+      status: 'live',
+      startDate: '2026-04-27',
+      endDate: '2026-05-02',
+      contractAddress: '0x8F2c2e4dBa3aB66fB9108e7A4C8dF7e29C872F01',
+      txHash: '0xa93c5f2b69d4d0c20c8db95a7fa7d2b91289a6338b38b25ac56a9a270d214c91',
+      registeredVoters: 14820,
+      turnoutTarget: 74,
+      candidates: [
+        { id: 'c1', name: 'Avery Johnson', party: 'Democratic Alliance', manifesto: 'Digital public services, affordable education, and secure election infrastructure.', votes: 542918 },
+        { id: 'c2', name: 'Morgan Reynolds', party: 'Republic Forward', manifesto: 'Economic growth, border security modernization, and transparent federal budgets.', votes: 516732 },
+        { id: 'c3', name: 'Taylor Brooks', party: 'Independent Unity', manifesto: 'Anti-corruption reforms, civic technology, and nonpartisan public accountability.', votes: 198044 },
+      ],
+      audit: [
+        'Election contract deployed on Ganache local chain',
+        'Voter registry committed as Merkle root',
+        'Ballot window opened by organizer wallet',
+        'Latest vote receipt anchored to immutable ledger',
+      ],
+    },
+    {
+      id: 'el-uc-innovation',
+      title: 'University of Cincinnati Student Government Election',
+      organizer: 'University of Cincinnati Election Board',
+      category: 'UC Campus',
+      status: 'live',
+      startDate: '2026-05-05',
+      endDate: '2026-05-07',
+      contractAddress: '0x742d35Cc6634C0532925a3b844Bc454e4438f44e',
+      txHash: '0x72a9a59fda11921192bca0ca38a41ab0b6a8125dc54fc4b78045fae0723ff335',
+      registeredVoters: 6210,
+      turnoutTarget: 81,
+      candidates: [
+        { id: 's1', name: 'Priya Shah', party: 'Bearcats Forward', manifesto: 'Faster advising, student startup grants, and safer late-night campus transit.', votes: 2864 },
+        { id: 's2', name: 'Daniel Carter', party: 'Cincy United', manifesto: 'Transparent activity fees, better dining feedback loops, and commuter support.', votes: 2417 },
+        { id: 's3', name: 'Mina Okafor', party: 'Innovation UC', manifesto: 'AI study tools, open lab hours, and blockchain voting pilots for student clubs.', votes: 1789 },
+      ],
+      audit: ['Contract prepared', 'Candidate slate verified', 'Voter import pending'],
+    },
+  ],
+  receipts: [
+    { id: 'r1', voter: '0x91ED...A044', election: 'United States Presidential Election 2028', tx: '0x68fc9c...91d2', time: '2 min ago', status: 'Confirmed' },
+    { id: 'r2', voter: '0x13DB...00e9', election: 'University of Cincinnati Student Government Election', tx: '0x08be24...4de0', time: '6 min ago', status: 'Confirmed' },
+    { id: 'r3', voter: '0xA9B0...783c', election: 'United States Presidential Election 2028', tx: '0xd2ac57...bc11', time: '9 min ago', status: 'Finalized' },
+  ],
+};
 
 function App() {
-  const [session, setSession] = useState(() => {
-    const saved = localStorage.getItem('taskflow-session');
-    return saved ? JSON.parse(saved) : null;
-  });
+  const [store, setStore] = useState(loadStore);
+  const [session, setSession] = useState(() => JSON.parse(localStorage.getItem('chatvote-session-v2') || 'null'));
+  const [authMode, setAuthMode] = useState('login');
+  const [wallet, setWallet] = useState('');
+  const [selectedElectionId, setSelectedElectionId] = useState(store.elections[0]?.id);
+  const [assistantOpen, setAssistantOpen] = useState(true);
+  const [messages, setMessages] = useState([
+    {
+      role: 'assistant',
+      text: 'Hi, I am ChatBot. Ask about voting, voter eligibility, smart-contract receipts, Ganache deployment, or election audit status.',
+    },
+  ]);
 
-  const [tasks, setTasks] = useState([]);
-  const [users, setUsers] = useState([]);
-  const [error, setError] = useState('');
-  const [loading, setLoading] = useState(false);
+  const selectedElection = store.elections.find((election) => election.id === selectedElectionId) || store.elections[0];
+  const totals = useMemo(() => getElectionTotals(store.elections), [store.elections]);
+  const canManage = session?.role === 'admin' || session?.role === 'organizer';
 
-  const canManage = session && ['ADMIN', 'MANAGER'].includes(session.role);
-  const canDelete = session?.role === 'ADMIN';
-
-  useEffect(() => {
-    if (!session) return;
-    refresh();
-  }, [session]);
-
-  async function request(path, options = {}) {
-    if (DEMO_MODE) {
-      return demoRequest(path, options, session);
-    }
-
-    const response = await fetch(`${API_BASE_URL}${path}`, {
-      ...options,
-      headers: {
-        'Content-Type': 'application/json',
-        ...(session?.token ? { Authorization: `Bearer ${session.token}` } : {}),
-        ...options.headers,
-      },
-    });
-
-    if (!response.ok) {
-      const message = await response.text();
-      throw new Error(message || `Request failed: ${response.status}`);
-    }
-
-    if (response.status === 204) return null;
-    return response.json();
+  function persist(nextStore) {
+    setStore(nextStore);
+    localStorage.setItem('chatvote-store-v2', JSON.stringify(nextStore));
   }
 
-  async function refresh() {
-    setLoading(true);
-    setError('');
-    try {
-      const [taskData, userData] = await Promise.all([
-        request('/api/tasks'),
-        canManage ? request('/api/users') : Promise.resolve([]),
-      ]);
-      setTasks(taskData);
-      setUsers(userData);
-    } catch (err) {
-      setError(cleanError(err.message));
-    } finally {
-      setLoading(false);
-    }
+  function login(email, password) {
+    const user = store.users.find((item) => item.email.toLowerCase() === email.toLowerCase() && item.password === password);
+    if (!user) throw new Error('Invalid credentials. Try a demo account or register a voter.');
+    const safeUser = withoutPassword(user);
+    localStorage.setItem('chatvote-session-v2', JSON.stringify(safeUser));
+    setSession(safeUser);
   }
 
-  async function login(email, password) {
-    setError('');
-    if (DEMO_MODE) {
-      const data = demoLogin(email, password);
-      localStorage.setItem('taskflow-session', JSON.stringify(data));
-      setSession(data);
-      return;
-    }
-
-    const response = await fetch(`${API_BASE_URL}/api/auth/login`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ email, password }),
-    });
-
-    if (!response.ok) {
-      throw new Error('Login failed. Check your email and password.');
-    }
-
-    const data = await response.json();
-    localStorage.setItem('taskflow-session', JSON.stringify(data));
-    setSession(data);
-  }
-
-  async function register(payload) {
-    setError('');
-    if (!payload.email.toLowerCase().endsWith('@taskflow.dev')) {
-      throw new Error('Use your TaskFlow workspace email, for example name@taskflow.dev.');
-    }
-
-    if (DEMO_MODE) {
-      const data = demoRegister(payload);
-      localStorage.setItem('taskflow-session', JSON.stringify(data));
-      setSession(data);
-      return;
-    }
-
-    const response = await fetch(`${API_BASE_URL}/api/auth/register`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(payload),
-    });
-
-    if (!response.ok) {
-      throw new Error(response.status === 409 ? 'This email is already registered.' : 'Registration failed. Use a valid @taskflow.dev email and try again.');
-    }
-
-    const data = await response.json();
-    localStorage.setItem('taskflow-session', JSON.stringify(data));
-    setSession(data);
-  }
-
-  async function createTask(event) {
-    event.preventDefault();
-    const form = new FormData(event.currentTarget);
-    const payload = {
-      title: form.get('title'),
-      description: form.get('description'),
-      status: form.get('status'),
-      priority: form.get('priority'),
-      dueDate: form.get('dueDate') || null,
-      assigneeId: form.get('assigneeId') ? Number(form.get('assigneeId')) : null,
+  function register(payload) {
+    const email = payload.email.toLowerCase();
+    if (store.users.some((user) => user.email === email)) throw new Error('This email is already registered.');
+    const user = {
+      id: `u-${Date.now()}`,
+      ...payload,
+      email,
+      wallet: payload.wallet || wallet || 'Not connected',
+      verified: payload.role !== 'voter' ? true : payload.voterId.length >= 6,
     };
-
-    await request('/api/tasks', { method: 'POST', body: JSON.stringify(payload) });
-    event.currentTarget.reset();
-    refresh();
-  }
-
-  async function updateStatus(task, status) {
-    await request(`/api/tasks/${task.id}`, {
-      method: 'PUT',
-      body: JSON.stringify({ ...task, status }),
-    });
-    refresh();
-  }
-
-  async function deleteTask(id) {
-    await request(`/api/tasks/${id}`, { method: 'DELETE' });
-    refresh();
+    const nextStore = { ...store, users: [user, ...store.users] };
+    persist(nextStore);
+    const safeUser = withoutPassword(user);
+    localStorage.setItem('chatvote-session-v2', JSON.stringify(safeUser));
+    setSession(safeUser);
   }
 
   function logout() {
-    localStorage.removeItem('taskflow-session');
+    localStorage.removeItem('chatvote-session-v2');
     setSession(null);
-    setTasks([]);
-    setUsers([]);
+  }
+
+  async function connectWallet() {
+    if (window.ethereum?.request) {
+      const accounts = await window.ethereum.request({ method: 'eth_requestAccounts' });
+      setWallet(accounts[0]);
+      return accounts[0];
+    }
+    const demoWallet = `0x${Math.random().toString(16).slice(2, 10)}...${Math.random().toString(16).slice(2, 6)}`;
+    setWallet(demoWallet);
+    return demoWallet;
+  }
+
+  function createElection(event) {
+    event.preventDefault();
+    const form = new FormData(event.currentTarget);
+    const candidates = form.get('candidates').split('\n').map((line, index) => {
+      const [name, party = 'Independent'] = line.split('|').map((part) => part.trim());
+      return {
+        id: `new-${Date.now()}-${index}`,
+        name,
+        party,
+        manifesto: 'Manifesto committed by organizer and ready for public review.',
+        votes: 0,
+      };
+    }).filter((candidate) => candidate.name);
+
+    const election = {
+      id: `el-${Date.now()}`,
+      title: form.get('title'),
+      organizer: session.name,
+      category: form.get('category'),
+      status: 'upcoming',
+      startDate: form.get('startDate'),
+      endDate: form.get('endDate'),
+      contractAddress: `0x${crypto.randomUUID().replaceAll('-', '').slice(0, 40)}`,
+      txHash: `0x${crypto.randomUUID().replaceAll('-', '')}${crypto.randomUUID().replaceAll('-', '')}`,
+      registeredVoters: Number(form.get('registeredVoters')),
+      turnoutTarget: Number(form.get('turnoutTarget')),
+      candidates,
+      audit: ['Election drafted by organizer', 'Candidate list hashed', 'Contract deployment queued'],
+    };
+    const nextStore = { ...store, elections: [election, ...store.elections] };
+    persist(nextStore);
+    setSelectedElectionId(election.id);
+    event.currentTarget.reset();
+  }
+
+  function castVote(candidateId) {
+    if (!session) return;
+    if (session.role !== 'voter') return;
+    if (!session.verified) return;
+    if (selectedElection.status !== 'live') return;
+
+    const nextStore = {
+      ...store,
+      elections: store.elections.map((election) => {
+        if (election.id !== selectedElection.id) return election;
+        return {
+          ...election,
+          candidates: election.candidates.map((candidate) => (
+            candidate.id === candidateId ? { ...candidate, votes: candidate.votes + 1 } : candidate
+          )),
+          audit: ['Vote transaction confirmed', ...election.audit],
+        };
+      }),
+      receipts: [
+        {
+          id: `r-${Date.now()}`,
+          voter: session.wallet || wallet || 'Demo wallet',
+          election: selectedElection.title,
+          tx: `0x${crypto.randomUUID().replaceAll('-', '').slice(0, 12)}...${crypto.randomUUID().slice(0, 4)}`,
+          time: 'just now',
+          status: 'Confirmed',
+        },
+        ...store.receipts,
+      ],
+    };
+    persist(nextStore);
+  }
+
+  function closeElection() {
+    if (!canManage || selectedElection.status !== 'live') return;
+    const winner = getWinner(selectedElection);
+    const nextStore = {
+      ...store,
+      elections: store.elections.map((election) => (
+        election.id === selectedElection.id
+          ? {
+              ...election,
+              status: 'closed',
+              audit: [
+                `Voting closed and winner announced: ${winner?.name || 'No winner yet'}`,
+                'Final result snapshot sealed for public audit',
+                ...election.audit,
+              ],
+            }
+          : election
+      )),
+    };
+    persist(nextStore);
+  }
+
+  async function askAssistant(question) {
+    const trimmed = question.trim();
+    if (!trimmed) return;
+    const next = [...messages, { role: 'user', text: trimmed }];
+    setMessages(next);
+    try {
+      const response = await fetch(`${API_BASE_URL}/api/assistant`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ question: trimmed, election: selectedElection }),
+      });
+      if (!response.ok) throw new Error('Assistant offline');
+      const data = await response.json();
+      setMessages([...next, { role: 'assistant', text: data.answer }]);
+    } catch {
+      setMessages([...next, { role: 'assistant', text: localAssistant(trimmed, selectedElection) }]);
+    }
   }
 
   if (!session) {
-    return <LoginScreen onLogin={login} onRegister={register} />;
+    return (
+      <AuthShell
+        mode={authMode}
+        setMode={setAuthMode}
+        onLogin={login}
+        onRegister={register}
+        onConnectWallet={connectWallet}
+        wallet={wallet}
+        onAsk={askAssistant}
+        messages={messages}
+      />
+    );
   }
 
   return (
-    <main className="app">
-      <header className="topbar">
-        <div>
-          <span className="brand"><KanbanSquare size={24} /> TaskFlow</span>
-          <h1>Project command center</h1>
-          <p>{DEMO_MODE ? 'Public portfolio demo running in the browser. Production mode connects to Spring Boot and PostgreSQL.' : 'JWT-secured task planning with Spring Boot, React, PostgreSQL, Docker, and RBAC.'}</p>
-        </div>
-        <div className="profile">
-          <ShieldCheck size={18} />
-          <span>{session.name}</span>
-          <strong>{session.role}</strong>
-          <button className="iconButton" onClick={logout} aria-label="Log out" title="Log out">
-            <LogOut size={18} />
-          </button>
-        </div>
-      </header>
+    <main className="appShell">
+      <Sidebar session={session} onLogout={logout} />
+      <section className="workspace">
+        <DashboardHeader
+          session={session}
+          wallet={wallet || session.wallet}
+          onConnectWallet={connectWallet}
+        />
 
-      {error && <div className="alert">{error}</div>}
+        <section className="metricGrid">
+          <Metric icon={<Vote />} label="Total votes cast" value={totals.votes.toLocaleString()} trend="+14.8% live turnout" />
+          <Metric icon={<Users />} label="Registered voters" value={totals.voters.toLocaleString()} trend="Merkle registry ready" />
+          <Metric icon={<Network />} label="Smart contracts" value={store.elections.length} trend="Ganache + Ethereum" />
+          <Metric icon={<ShieldCheck />} label="Integrity score" value="99.98%" trend="Tamper-evident audit" />
+        </section>
 
-      <section className="metrics">
-        <Metric icon={<CheckCircle2 />} label="Completed" value={tasks.filter(t => t.status === 'DONE').length} />
-        <Metric icon={<CalendarDays />} label="Active" value={tasks.filter(t => t.status !== 'DONE').length} />
-        <Metric icon={<Users />} label={canManage ? 'Registered users' : 'Visible team'} value={canManage ? users.length : tasks.length} />
+        <section className="contentGrid">
+          <ElectionPanel
+            elections={store.elections}
+            selectedElection={selectedElection}
+            setSelectedElectionId={setSelectedElectionId}
+            onVote={castVote}
+            onCloseElection={closeElection}
+            session={session}
+            canManage={canManage}
+          />
+          <AuditPanel election={selectedElection} receipts={store.receipts} />
+        </section>
+
+        {canManage && <CreateElection onSubmit={createElection} />}
       </section>
 
-      {canManage && (
-        <form className="taskForm" onSubmit={createTask}>
-          <input name="title" placeholder="Task title" required />
-          <input name="description" placeholder="Description" />
-          <select name="status" defaultValue="TODO">
-            <option value="TODO">To do</option>
-            <option value="IN_PROGRESS">In progress</option>
-            <option value="DONE">Done</option>
-          </select>
-          <select name="priority" defaultValue="MEDIUM">
-            <option value="LOW">Low</option>
-            <option value="MEDIUM">Medium</option>
-            <option value="HIGH">High</option>
-          </select>
-          <input name="dueDate" type="date" />
-          <select name="assigneeId" defaultValue="">
-            <option value="">Unassigned</option>
-            {users.map(user => <option key={user.id} value={user.id}>{user.name}</option>)}
-          </select>
-          <button type="submit"><Plus size={18} /> Add task</button>
-        </form>
-      )}
-
-      <TaskBoard
-        tasks={tasks}
-        loading={loading}
-        canManage={canManage}
-        canDelete={canDelete}
-        onStatusChange={updateStatus}
-        onDelete={deleteTask}
+      <AssistantDock
+        open={assistantOpen}
+        setOpen={setAssistantOpen}
+        messages={messages}
+        onAsk={askAssistant}
       />
-
-      {canManage && <TeamDirectory users={users} />}
+      <Footer dashboard />
     </main>
   );
 }
 
-function LoginScreen({ onLogin, onRegister }) {
-  const accounts = {
-    admin: { label: 'Admin', detail: 'Developer', email: 'admin@taskflow.dev', password: 'Admin@123' },
-    manager: { label: 'Manager', detail: 'Team Lead', email: 'manager@taskflow.dev', password: 'Manager@123' },
-    user: { label: 'User', detail: 'Team Member', email: 'user@taskflow.dev', password: 'User@123' },
-  };
-
-  const [view, setView] = useState('home');
-  const [mode, setMode] = useState('login');
-  const [email, setEmail] = useState('admin@taskflow.dev');
-  const [password, setPassword] = useState('Admin@123');
-  const [name, setName] = useState('');
-  const [role, setRole] = useState('USER');
+function AuthShell({ mode, setMode, onLogin, onRegister, onConnectWallet, wallet, onAsk, messages }) {
+  const [form, setForm] = useState({
+    name: '',
+    email: 'voter@chainvote.dev',
+    password: 'Voter@123',
+    role: 'voter',
+    voterId: 'VOTER-2026-0091',
+    wallet: '',
+  });
   const [error, setError] = useState('');
+
+  function update(key, value) {
+    setForm((current) => ({ ...current, [key]: value }));
+  }
 
   async function submit(event) {
     event.preventDefault();
     setError('');
     try {
-      if (mode === 'register') {
-        await onRegister({ name, email, password, role });
+      if (mode === 'login') {
+        onLogin(form.email, form.password);
       } else {
-        await onLogin(email, password);
+        onRegister({ ...form, wallet: form.wallet || wallet });
       }
     } catch (err) {
       setError(err.message);
     }
   }
 
-  function chooseAccount(account) {
-    setView('auth');
+  function useAccount(email, password) {
+    update('email', email);
+    update('password', password);
     setMode('login');
-    setEmail(account.email);
-    setPassword(account.password);
-    setError('');
-  }
-
-  function openAuth(nextMode) {
-    setMode(nextMode);
-    if (nextMode === 'register') {
-      setEmail('');
-      setPassword('');
-      setName('');
-      setRole('USER');
-    }
-    setView('auth');
-    setError('');
   }
 
   return (
-    <main className={view === 'home' ? 'publicSite' : 'login'}>
-      {view === 'home' ? (
-        <HomePage onOpenAuth={openAuth} />
-      ) : (
-        <>
-          <section className="loginHero">
-            <span className="logoMark"><KanbanSquare size={30} /></span>
-            <span className="brand">TaskFlow</span>
-            <h1>Plan work, assign owners, and ship projects with clarity.</h1>
-            <p>A secure project workspace for developers, team leads, and team members.</p>
-            <div className="heroStats">
-              <span><ShieldCheck size={17} /> JWT security</span>
-              <span><BriefcaseBusiness size={17} /> Role-based access</span>
-              <span><Sparkles size={17} /> Production-ready UI</span>
-            </div>
-          </section>
+    <main className="authPage">
+      <nav className="landingNav">
+        <span className="brand"><Landmark /> ChainVote</span>
+        <div>
+          <button className="textButton" type="button" onClick={() => setMode('login')}>Login</button>
+          <button type="button" onClick={() => setMode('register')}>Register <ArrowRight size={17} /></button>
+        </div>
+      </nav>
 
-          <section className="loginPanel">
-        <div className="authHeader">
-          <span className="logoMark small"><KanbanSquare size={22} /></span>
-          <div>
-            <h2>{mode === 'login' ? 'Welcome back' : 'Create your workspace account'}</h2>
-            <p>{mode === 'login' ? 'Use your role credentials to continue.' : 'Only Team Lead and Team Member accounts can self-register.'}</p>
+      <section className="landingHero">
+        <div className="heroCopy">
+          <span className="eyebrow">Blockchain-Based Online Voting System</span>
+          <h1>Simple voting systems for campuses, organizations, and companies.</h1>
+          <p>
+            A full-stack portfolio system using Solidity, Ganache, React, Node.js, Express,
+            wallet authentication, immutable vote receipts, and ChatBot guidance.
+          </p>
+          <div className="heroActions">
+            <button type="button" onClick={() => setMode('register')}>Start election <Gavel size={18} /></button>
+            <button className="textButton" type="button" onClick={() => setMode('login')}>Voter login <KeyRound size={18} /></button>
+          </div>
+          <div className="techRail">
+            {['Solidity', 'Ethereum', 'Ganache', 'React', 'Node/Express', 'ChatBot'].map((tech) => <span key={tech}>{tech}</span>)}
           </div>
         </div>
 
-        <div className="modeSwitch" aria-label="Authentication mode">
-          <button className={mode === 'login' ? 'active' : ''} onClick={() => setMode('login')} type="button">Sign in</button>
-          <button className={mode === 'register' ? 'active' : ''} onClick={() => setMode('register')} type="button">Register</button>
-        </div>
+        <section className="authPanel">
+          <div className="panelHeader">
+            <span className="panelIcon"><Fingerprint /></span>
+            <div>
+              <h2>{mode === 'login' ? 'Secure access' : 'Create election identity'}</h2>
+              <p>{mode === 'login' ? 'Sign in as a verified voter or election organizer.' : 'Register as a voter or organizer with wallet metadata.'}</p>
+            </div>
+          </div>
 
-        <form onSubmit={submit}>
-          {mode === 'register' && (
-            <>
-              <label>Full name<input value={name} onChange={event => setName(event.target.value)} required /></label>
-              <label>Role
-                <select value={role} onChange={event => setRole(event.target.value)}>
-                  <option value="MANAGER">Manager - Team Lead</option>
-                  <option value="USER">User - Team Member</option>
-                </select>
-              </label>
-            </>
-          )}
-          <label>Email<input value={email} onChange={event => setEmail(event.target.value)} placeholder={mode === 'register' ? 'yourname@taskflow.dev' : 'admin@taskflow.dev'} required /></label>
-          {mode === 'register' && <p className="fieldHint">Registration is limited to workspace emails ending in @taskflow.dev.</p>}
-          <label>Password<input type="password" value={password} onChange={event => setPassword(event.target.value)} minLength={8} required /></label>
-          {error && <div className="alert">{error}</div>}
-          <button type="submit">{mode === 'login' ? <Lock size={18} /> : <UserPlus size={18} />} {mode === 'login' ? 'Sign in securely' : 'Create account'}</button>
-        </form>
+          <div className="segmented">
+            <button className={mode === 'login' ? 'active' : ''} type="button" onClick={() => setMode('login')}>Login</button>
+            <button className={mode === 'register' ? 'active' : ''} type="button" onClick={() => setMode('register')}>Register</button>
+          </div>
 
-        <div className="quickRoles">
-          <button type="button" onClick={() => chooseAccount(accounts.admin)}>
-            <strong>Admin</strong><span>Developer</span>
-          </button>
-          <button type="button" onClick={() => chooseAccount(accounts.manager)}>
-            <strong>Manager</strong><span>Team Lead</span>
-          </button>
-          <button type="button" onClick={() => chooseAccount(accounts.user)}>
-            <strong>User</strong><span>Team Member</span>
-          </button>
-        </div>
+          <form onSubmit={submit}>
+            {mode === 'register' && (
+              <>
+                <label>Full name<input value={form.name} onChange={(event) => update('name', event.target.value)} required /></label>
+                <label>Account type
+                  <select value={form.role} onChange={(event) => update('role', event.target.value)}>
+                    <option value="voter">Voter</option>
+                    <option value="organizer">Election organizer</option>
+                  </select>
+                </label>
+                <label>Voter or organizer ID<input value={form.voterId} onChange={(event) => update('voterId', event.target.value)} required /></label>
+              </>
+            )}
+            <label>Email<input value={form.email} onChange={(event) => update('email', event.target.value)} required /></label>
+            <label>Password<input type="password" value={form.password} onChange={(event) => update('password', event.target.value)} minLength={8} required /></label>
+            {mode === 'register' && (
+              <button className="walletButton" type="button" onClick={onConnectWallet}>
+                <Wallet size={18} /> {wallet || 'Connect MetaMask / demo wallet'}
+              </button>
+            )}
+            {error && <div className="alert">{error}</div>}
+            <button type="submit">{mode === 'login' ? <Lock size={18} /> : <UserPlus size={18} />} {mode === 'login' ? 'Enter voting portal' : 'Create identity'}</button>
+          </form>
+
+          <div className="demoAccounts">
+            <button type="button" onClick={() => useAccount('admin@chainvote.dev', 'Admin@123')}><strong>Admin</strong><span>developer console</span></button>
+            <button type="button" onClick={() => useAccount('officer@chainvote.dev', 'Officer@123')}><strong>Officer</strong><span>create election</span></button>
+            <button type="button" onClick={() => useAccount('voter@chainvote.dev', 'Voter@123')}><strong>Voter</strong><span>cast ballot</span></button>
+          </div>
+        </section>
       </section>
-        </>
-      )}
+
+      <section className="showcaseBand">
+        <article><ShieldCheck /><h2>Immutable ballots</h2><p>Each vote is recorded through a Solidity contract event and shown with a transaction receipt.</p></article>
+        <article><ScanFace /><h2>Voter verification</h2><p>Registration models identity checks, wallet mapping, and one-vote-per-election enforcement.</p></article>
+        <article><Bot /><h2>Ask About Voting</h2><p>ChatBot explains eligibility, audit status, smart-contract logic, and deployment steps.</p></article>
+      </section>
+
+      <div className="homeAssistant">
+        <AssistantDock open setOpen={() => {}} messages={messages} onAsk={onAsk} compact />
+      </div>
+      <Footer />
     </main>
   );
 }
 
-function HomePage({ onOpenAuth }) {
+function Sidebar({ session, onLogout }) {
   return (
-    <>
-      <nav className="siteNav">
-        <span className="brand"><KanbanSquare size={24} /> TaskFlow</span>
-        <div>
-          <button className="ghostButton" type="button" onClick={() => onOpenAuth('login')}>Sign in</button>
-          <button type="button" onClick={() => onOpenAuth('register')}>Register <ArrowRight size={17} /></button>
-        </div>
+    <aside className="sidebar">
+      <span className="brand"><Landmark /> ChainVote</span>
+      <nav>
+        <a className="active"><BarChart3 /> Dashboard</a>
+        <a><Vote /> Ballots</a>
+        <a><ClipboardCheck /> Audit</a>
+        <a><CircleDollarSign /> Gas monitor</a>
       </nav>
-
-      <section className="homeHero">
-        <div>
-          <span className="eyebrow">Full-stack project management platform</span>
-          <h1>Run projects with secure roles, clear ownership, and real-time task visibility.</h1>
-          <p>TaskFlow brings teams into one focused workspace with JWT authentication, role-based permissions, task planning, and a production-minded React experience backed by Spring Boot APIs.</p>
-          <div className="heroActions">
-            <button type="button" onClick={() => onOpenAuth('register')}>Create account <UserPlus size={18} /></button>
-            <button className="ghostButton" type="button" onClick={() => onOpenAuth('login')}>Sign in <Lock size={18} /></button>
-          </div>
-        </div>
-        <div className="productPreview" aria-hidden="true">
-          <div className="previewHeader">
-            <span></span><span></span><span></span>
-          </div>
-          <div className="previewGrid">
-            <article><strong>12</strong><span>Active tasks</span></article>
-            <article><strong>04</strong><span>Team leads</span></article>
-            <article><strong>98%</strong><span>Delivery focus</span></article>
-          </div>
-          <div className="previewTask high"></div>
-          <div className="previewTask medium"></div>
-          <div className="previewTask low"></div>
-        </div>
-      </section>
-
-      <section className="featureBand">
-        <article>
-          <ShieldCheck size={26} />
-          <h2>Secure by role</h2>
-          <p>Admin, Manager, and User roles keep project actions controlled and predictable.</p>
-        </article>
-        <article>
-          <BriefcaseBusiness size={26} />
-          <h2>Built for delivery</h2>
-          <p>Track task status, priority, due dates, ownership, and team accountability.</p>
-        </article>
-        <article>
-          <Sparkles size={26} />
-          <h2>Deployment ready</h2>
-          <p>Designed with Docker, PostgreSQL, CI workflows, and public hosting in mind.</p>
-        </article>
-      </section>
-
-      <footer className="siteFooter">
-        <span>TaskFlow project management platform {DEMO_MODE ? '- public browser demo' : ''}</span>
-        <strong>@Sandeep Gongati</strong>
-      </footer>
-    </>
+      <div className="identityCard">
+        <BadgeCheck />
+        <strong>{session.name}</strong>
+        <span>{roleLabel(session.role)}</span>
+        <button className="textButton" type="button" onClick={onLogout}><LogOut size={17} /> Logout</button>
+      </div>
+    </aside>
   );
 }
 
-function Metric({ icon, label, value }) {
+function DashboardHeader({ session, wallet, onConnectWallet }) {
+  return (
+    <header className="dashboardHeader">
+      <div>
+        <span className="eyebrow">Election command center</span>
+        <h1>Welcome, {session.name}</h1>
+        <p>Monitor live elections, verify blockchain receipts, and cast votes through a realistic Ethereum workflow.</p>
+      </div>
+      <button type="button" onClick={onConnectWallet}><Wallet size={18} /> {wallet || 'Connect wallet'}</button>
+    </header>
+  );
+}
+
+function Metric({ icon, label, value, trend }) {
   return (
     <article className="metric">
-      {icon}
-      <span>{label}</span>
+      <span>{icon}</span>
+      <p>{label}</p>
       <strong>{value}</strong>
+      <small>{trend}</small>
     </article>
   );
 }
 
-function TeamDirectory({ users }) {
+function ElectionPanel({ elections, selectedElection, setSelectedElectionId, onVote, onCloseElection, session, canManage }) {
+  const electionVotes = selectedElection.candidates.reduce((sum, candidate) => sum + candidate.votes, 0);
+  const winner = getWinner(selectedElection);
   return (
-    <section className="teamDirectory">
-      <div className="sectionHeader">
+    <section className="electionPanel">
+      <div className="sectionTitle">
         <div>
-          <span className="eyebrow">Admin visibility</span>
-          <h2>Registered workspace users</h2>
+          <span className="eyebrow">Ballot workspace</span>
+          <h2>{selectedElection.title}</h2>
         </div>
-        <strong>{users.length} active accounts</strong>
+        <div className="statusActions">
+          <span className={`status ${selectedElection.status}`}>{selectedElection.status}</span>
+          {canManage && selectedElection.status === 'live' && (
+            <button className="closeVoteButton" type="button" onClick={onCloseElection}>
+              <Gavel size={17} /> End voting
+            </button>
+          )}
+        </div>
       </div>
-      <div className="userTable">
-        <div className="userRow header">
-          <span>Name</span>
-          <span>Email</span>
-          <span>Role</span>
-          <span>Registered</span>
-        </div>
-        {users.map(user => (
-          <div className="userRow" key={user.id}>
-            <strong>{user.name}</strong>
-            <span>{user.email}</span>
-            <span className={`roleBadge ${user.role.toLowerCase()}`}>{roleLabel(user.role)}</span>
-            <span>{formatDate(user.createdAt)}</span>
+
+      {selectedElection.status === 'closed' && winner && (
+        <div className="winnerBanner">
+          <BadgeCheck size={24} />
+          <div>
+            <span>Winner announced</span>
+            <strong>{winner.name}</strong>
+            <p>{winner.party} won with {winner.votes.toLocaleString()} verified votes.</p>
           </div>
+        </div>
+      )}
+
+      <div className="electionTabs">
+        {elections.map((election) => (
+          <button
+            key={election.id}
+            className={election.id === selectedElection.id ? 'active' : ''}
+            type="button"
+            onClick={() => setSelectedElectionId(election.id)}
+          >
+            {election.title}<ChevronRight size={15} />
+          </button>
         ))}
       </div>
+
+      <div className="contractStrip">
+        <div><span>Contract</span><strong>{selectedElection.contractAddress}</strong></div>
+        <div><span>Window</span><strong>{selectedElection.startDate} to {selectedElection.endDate}</strong></div>
+        <div><span>Turnout</span><strong>{Math.round((electionVotes / selectedElection.registeredVoters) * 100)}% / {selectedElection.turnoutTarget}%</strong></div>
+      </div>
+
+      <div className="candidateList">
+        {selectedElection.candidates.map((candidate) => {
+          const percent = electionVotes ? Math.round((candidate.votes / electionVotes) * 100) : 0;
+          return (
+            <article className={selectedElection.status === 'closed' && winner?.id === candidate.id ? 'candidateCard winner' : 'candidateCard'} key={candidate.id}>
+              <div>
+                <h3>{candidate.name}</h3>
+                <p>{candidate.party}</p>
+              </div>
+              <p>{candidate.manifesto}</p>
+              <div className="voteBar"><span style={{ width: `${percent}%` }} /></div>
+              <div className="candidateFooter">
+                <strong>{candidate.votes.toLocaleString()} votes</strong>
+                <span>{percent}%</span>
+                {session.role === 'voter' && selectedElection.status === 'live' && (
+                  <button type="button" onClick={() => onVote(candidate.id)}><Vote size={17} /> Vote</button>
+                )}
+              </div>
+            </article>
+          );
+        })}
+      </div>
     </section>
   );
 }
 
-function TaskBoard({ tasks, loading, canManage, canDelete, onStatusChange, onDelete }) {
-  const columns = useMemo(() => [
-    ['TODO', 'To do'],
-    ['IN_PROGRESS', 'In progress'],
-    ['DONE', 'Done'],
-  ], []);
+function AuditPanel({ election, receipts }) {
+  return (
+    <aside className="auditPanel">
+      <div className="chainCard">
+        <div className="livePulse"><Activity size={18} /> Ethereum localnet live</div>
+        <h2>Blockchain audit trail</h2>
+        <p>Ganache-compatible contract state, receipt tracking, and voter registry integrity checks.</p>
+        <div className="hashBox">{election.txHash}</div>
+      </div>
+
+      <div className="auditList">
+        {election.audit.map((item) => <div key={item}><CheckCircle2 size={18} /><span>{item}</span></div>)}
+      </div>
+
+      <div className="receiptList">
+        <h3>Latest vote receipts</h3>
+        {receipts.slice(0, 4).map((receipt) => (
+          <article key={receipt.id}>
+            <span>{receipt.voter}</span>
+            <strong>{receipt.tx}</strong>
+            <small>{receipt.status} · {receipt.time}</small>
+          </article>
+        ))}
+      </div>
+    </aside>
+  );
+}
+
+function CreateElection({ onSubmit }) {
+  return (
+    <section className="createElection">
+      <div className="sectionTitle">
+        <div>
+          <span className="eyebrow">Organizer tools</span>
+          <h2>Create a new blockchain election</h2>
+        </div>
+        <Sparkles />
+      </div>
+      <form onSubmit={onSubmit}>
+        <input name="title" placeholder="Election title" required />
+        <input name="category" placeholder="Category" defaultValue="Community" required />
+        <input name="startDate" type="date" required />
+        <input name="endDate" type="date" required />
+        <input name="registeredVoters" type="number" defaultValue="1000" min="1" required />
+        <input name="turnoutTarget" type="number" defaultValue="70" min="1" max="100" required />
+        <textarea name="candidates" rows="4" defaultValue={'Candidate One | Civic Party\nCandidate Two | Digital Future'} required />
+        <button type="submit"><Plus size={18} /> Deploy election draft</button>
+      </form>
+    </section>
+  );
+}
+
+function AssistantDock({ open, setOpen, messages, onAsk, compact = false }) {
+  const [question, setQuestion] = useState('');
+  if (!open) {
+    return <button className="assistantToggle" type="button" onClick={() => setOpen(true)}><MessageSquareText /></button>;
+  }
+
+  function submit(event) {
+    event.preventDefault();
+    onAsk(question);
+    setQuestion('');
+  }
 
   return (
-    <section className="board">
-      {columns.map(([status, label]) => (
-        <div className="column" key={status}>
-          <h2>{label}</h2>
-          {loading && <p className="muted">Loading tasks...</p>}
-          {tasks.filter(task => task.status === status).map(task => (
-            <article className="taskCard" key={task.id}>
-              <div className="taskHeader">
-                <strong>{task.title}</strong>
-                <span className={`priority ${task.priority.toLowerCase()}`}>{task.priority}</span>
-              </div>
-              <p>{task.description || 'No description yet.'}</p>
-              <dl>
-                <div><dt>Assignee</dt><dd>{task.assigneeName}</dd></div>
-                <div><dt>Due</dt><dd>{task.dueDate || 'Open'}</dd></div>
-                <div><dt>Owner</dt><dd>{task.createdByName}</dd></div>
-              </dl>
-              {canManage && (
-                <div className="actions">
-                  {columns.filter(([next]) => next !== task.status).map(([next, nextLabel]) => (
-                    <button key={next} onClick={() => onStatusChange(task, next)}>{nextLabel}</button>
-                  ))}
-                  {canDelete && <button className="danger" onClick={() => onDelete(task.id)}>Delete</button>}
-                </div>
-              )}
-            </article>
-          ))}
-        </div>
-      ))}
-    </section>
+    <aside className={compact ? 'assistantDock compact' : 'assistantDock'}>
+      <div className="assistantHeader">
+        <span><Bot size={18} /> ChatBot</span>
+        {!compact && <button className="iconOnly" type="button" onClick={() => setOpen(false)}>×</button>}
+      </div>
+      <div className="messageList">
+        {messages.slice(-5).map((message, index) => (
+          <p className={message.role} key={`${message.role}-${index}`}>{message.text}</p>
+        ))}
+      </div>
+      <form onSubmit={submit}>
+        <input value={question} onChange={(event) => setQuestion(event.target.value)} placeholder="Ask About Voting" />
+        <button type="submit"><ArrowRight size={17} /></button>
+      </form>
+    </aside>
   );
 }
 
-function cleanError(message) {
-  return message.replace(/^\{"timestamp".+?"message":"?/, '').replace(/".*$/, '') || message;
+function loadStore() {
+  const saved = localStorage.getItem('chatvote-store-v2');
+  return saved ? JSON.parse(saved) : initialStore;
+}
+
+function saveStoreSeed() {
+  if (!localStorage.getItem('chatvote-store-v2')) {
+    localStorage.setItem('chatvote-store-v2', JSON.stringify(initialStore));
+  }
+}
+
+function Footer({ dashboard = false }) {
+  return (
+    <footer className={dashboard ? 'appFooter dashboardFooter' : 'appFooter'}>
+      <span>Blockchain-Based Online Voting System</span>
+      <strong>SandeepGongati</strong>
+    </footer>
+  );
+}
+
+function withoutPassword(user) {
+  const { password, voterId, ...safeUser } = user;
+  return safeUser;
+}
+
+function getElectionTotals(elections) {
+  return elections.reduce((totals, election) => ({
+    votes: totals.votes + election.candidates.reduce((sum, candidate) => sum + candidate.votes, 0),
+    voters: totals.voters + election.registeredVoters,
+  }), { votes: 0, voters: 0 });
+}
+
+function getWinner(election) {
+  return [...election.candidates].sort((a, b) => b.votes - a.votes)[0];
 }
 
 function roleLabel(role) {
-  if (role === 'ADMIN') return 'Admin - Developer';
-  if (role === 'MANAGER') return 'Manager - Team Lead';
-  return 'User - Team Member';
+  if (role === 'admin') return 'Admin / full-stack developer';
+  if (role === 'organizer') return 'Election organizer';
+  return 'Verified voter';
 }
 
-function formatDate(value) {
-  if (!value) return 'Today';
-  return new Intl.DateTimeFormat('en', { month: 'short', day: 'numeric', year: 'numeric' }).format(new Date(value));
+function localAssistant(question, election) {
+  const lower = question.toLowerCase();
+  const totalVotes = election.candidates.reduce((sum, candidate) => sum + candidate.votes, 0);
+  const leader = getWinner(election);
+  const turnout = election.registeredVoters ? Math.round((totalVotes / election.registeredVoters) * 100) : 0;
+
+  if (lower.includes('hello') || lower.includes('hi') || lower.includes('help')) {
+    return 'Hi, I am ChatBot for this voting platform. I can explain how voters register, how organizers create and close elections, how blockchain receipts work, and how to deploy this project to GitHub for your portfolio.';
+  }
+  if (lower.includes('organizer') || lower.includes('admin') || lower.includes('end') || lower.includes('close')) {
+    return 'Organizers and admins can create an election, monitor turnout, and end voting from the dashboard. Once voting is closed, the platform freezes the result view, announces the winner, and adds the closing action to the audit trail.';
+  }
+  if (lower.includes('deploy') || lower.includes('ganache')) {
+    return 'For a real demo, run Ganache, deploy the Solidity contract with Hardhat, copy the contract address into backend-node/.env, and deploy the React frontend to GitHub Pages. The backend can run locally, on Render, or another Node host.';
+  }
+  if (lower.includes('vote') || lower.includes('elig') || lower.includes('voter')) {
+    return 'A voter signs in, connects a wallet, and must be verified before voting. The platform allows one ballot per voter per election, creates a receipt, updates the live count, and keeps each action visible in the audit panel.';
+  }
+  if (lower.includes('result') || lower.includes('winner') || lower.includes('announce')) {
+    if (election.status === 'closed') {
+      return `${leader.name} is the announced winner of ${election.title} with ${leader.votes.toLocaleString()} verified votes. The result is shown after the organizer ends voting.`;
+    }
+    return `${leader.name} is currently leading ${election.title} with ${leader.votes.toLocaleString()} votes. Current turnout is about ${turnout}%, and the final winner appears only after the organizer closes voting.`;
+  }
+  if (lower.includes('blockchain') || lower.includes('contract') || lower.includes('receipt')) {
+    return 'The blockchain layer models election creation, candidate registration, voter eligibility, one-vote protection, and VoteCast events. The UI displays transaction-style receipts so users can understand the audit trail like a real election system.';
+  }
+  if (lower.includes('security') || lower.includes('safe')) {
+    return 'The platform demonstrates practical election security ideas: role-based access, verified voters, wallet identity, immutable receipts, one-vote checks, result closing, and a public audit trail for transparency.';
+  }
+  return `This platform is a complete blockchain voting showcase for campuses, organizations, and companies. It includes voter login, organizer tools, live vote tracking, winner announcement after closing, Solidity smart contracts, Node/Express APIs, React UI, and ChatBot guidance.`;
 }
 
-function demoLogin(email, password) {
-  const store = demoStore();
-  const user = store.users.find(item => item.email.toLowerCase() === email.toLowerCase() && item.password === password);
-  if (!user) {
-    throw new Error('Login failed. Check your email and password.');
-  }
-  return demoSession(user);
-}
-
-function demoRegister(payload) {
-  const store = demoStore();
-  const email = payload.email.toLowerCase();
-  if (!email.endsWith('@taskflow.dev')) {
-    throw new Error('Use your TaskFlow workspace email, for example name@taskflow.dev.');
-  }
-  if (store.users.some(user => user.email === email)) {
-    throw new Error('This email is already registered.');
-  }
-
-  const user = {
-    id: Date.now(),
-    name: payload.name,
-    email,
-    password: payload.password,
-    role: payload.role === 'MANAGER' ? 'MANAGER' : 'USER',
-    createdAt: new Date().toISOString(),
-  };
-  store.users.push(user);
-  saveDemoStore(store);
-  return demoSession(user);
-}
-
-function demoRequest(path, options = {}, session) {
-  const store = demoStore();
-  const method = options.method || 'GET';
-
-  if (path === '/api/tasks' && method === 'GET') {
-    return Promise.resolve(store.tasks);
-  }
-  if (path === '/api/users' && method === 'GET') {
-    return Promise.resolve(store.users.map(({ password, ...user }) => user));
-  }
-  if (path === '/api/tasks' && method === 'POST') {
-    const payload = JSON.parse(options.body);
-    const assignee = store.users.find(user => user.id === payload.assigneeId);
-    const task = {
-      id: Date.now(),
-      ...payload,
-      assigneeName: assignee?.name || 'Unassigned',
-      createdByName: session?.name || 'Demo User',
-      createdAt: new Date().toISOString(),
-    };
-    store.tasks.unshift(task);
-    saveDemoStore(store);
-    return Promise.resolve(task);
-  }
-  if (path.startsWith('/api/tasks/') && method === 'PUT') {
-    const id = Number(path.split('/').pop());
-    const payload = JSON.parse(options.body);
-    const assignee = store.users.find(user => user.id === payload.assigneeId);
-    store.tasks = store.tasks.map(task => task.id === id ? { ...task, ...payload, assigneeName: assignee?.name || 'Unassigned' } : task);
-    saveDemoStore(store);
-    return Promise.resolve(store.tasks.find(task => task.id === id));
-  }
-  if (path.startsWith('/api/tasks/') && method === 'DELETE') {
-    const id = Number(path.split('/').pop());
-    store.tasks = store.tasks.filter(task => task.id !== id);
-    saveDemoStore(store);
-    return Promise.resolve(null);
-  }
-
-  return Promise.reject(new Error('Demo endpoint not available.'));
-}
-
-function demoSession(user) {
-  return {
-    token: `demo-token-${user.id}`,
-    id: user.id,
-    name: user.name,
-    email: user.email,
-    role: user.role,
-  };
-}
-
-function demoStore() {
-  const saved = localStorage.getItem('taskflow-demo-store');
-  if (saved) {
-    return JSON.parse(saved);
-  }
-  const now = new Date().toISOString();
-  const seeded = {
-    users: [
-      { id: 1, name: 'Sandeep Gongati', email: 'admin@taskflow.dev', password: 'Admin@123', role: 'ADMIN', createdAt: now },
-      { id: 2, name: 'Project Manager', email: 'manager@taskflow.dev', password: 'Manager@123', role: 'MANAGER', createdAt: now },
-      { id: 3, name: 'Team Member', email: 'user@taskflow.dev', password: 'User@123', role: 'USER', createdAt: now },
-    ],
-    tasks: [
-      { id: 101, title: 'Prepare public demo', description: 'Polish the portfolio homepage and auth flow.', status: 'IN_PROGRESS', priority: 'HIGH', dueDate: nextDate(3), assigneeId: 2, assigneeName: 'Project Manager', createdByName: 'Sandeep Gongati', createdAt: now },
-      { id: 102, title: 'Connect production database', description: 'Use PostgreSQL for deployed persistence.', status: 'TODO', priority: 'MEDIUM', dueDate: nextDate(7), assigneeId: 3, assigneeName: 'Team Member', createdByName: 'Sandeep Gongati', createdAt: now },
-      { id: 103, title: 'Verify GitHub deployment', description: 'Publish the static demo and test the public URL.', status: 'DONE', priority: 'HIGH', dueDate: nextDate(1), assigneeId: 1, assigneeName: 'Sandeep Gongati', createdByName: 'Sandeep Gongati', createdAt: now },
-    ],
-  };
-  saveDemoStore(seeded);
-  return seeded;
-}
-
-function saveDemoStore(store) {
-  localStorage.setItem('taskflow-demo-store', JSON.stringify(store));
-}
-
-function nextDate(days) {
-  const date = new Date();
-  date.setDate(date.getDate() + days);
-  return date.toISOString().slice(0, 10);
-}
-
+saveStoreSeed();
 createRoot(document.getElementById('root')).render(<App />);

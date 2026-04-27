@@ -1,35 +1,38 @@
-# TaskFlow
+# ChainVote - Blockchain-Based Online Voting System
 
-TaskFlow is a full-stack project management platform built with Spring Boot, React, PostgreSQL, Docker, JWT authentication, and role-based access control.
+ChainVote is a full-stack portfolio project for secure digital elections. It showcases a polished React frontend, Node.js/Express API, Solidity smart contract, Ganache/Ethereum local chain workflow, JWT authentication, voter registration, organizer election creation, immutable vote receipts, and a built-in AI election assistant.
 
-## Features
+## Highlights
 
-- JWT registration and login
-- Role-based access for `ADMIN`, `MANAGER`, and `USER`
-- Task CRUD API backed by PostgreSQL
-- React dashboard with authentication state
-- Dockerized frontend, backend, and database
-- GitHub Actions workflows for CI and GitHub Pages frontend deployment
+- Voter and election-organizer login/register flows
+- Advanced React dashboard with live elections, candidates, turnout metrics, and audit trail
+- Voter-only ballot casting with one-vote-per-election logic in the API and Solidity contract
+- Organizer tools to create elections, close voting, and announce winners
+- Solidity smart contract for election creation, voter eligibility, candidate management, voting, and events
+- Ganache + Hardhat deployment script
+- Node/Express backend with JWT, bcrypt, CORS, receipt tracking, and optional OpenAI-powered assistant
+- Browser fallback demo so the frontend still looks complete without a running backend
 
-## Local Development
+## Tech Stack
 
-### Backend
+- Frontend: React, Vite, JavaScript, HTML, CSS, lucide-react
+- Backend: Node.js, Express.js, JWT, bcryptjs
+- Blockchain: Solidity, Ethereum, Hardhat, Ganache
+- AI: OpenAI API when `OPENAI_API_KEY` is configured, local assistant fallback otherwise
 
-```powershell
-cd backend
-mvn spring-boot:run
+## Project Structure
+
+```text
+frontend/          React voting portal
+backend-node/      Node.js/Express API for auth, elections, voting, receipts, AI assistant
+smart-contracts/   Solidity contract, Hardhat config, Ganache deployment script
+backend/           Existing Spring Boot project kept for reference
+docs/              Deployment notes from the previous project
 ```
 
-The backend runs on `http://localhost:8080`.
+## Run Locally
 
-If Docker/PostgreSQL is not running, use the local demo profile:
-
-```powershell
-cd backend
-mvn spring-boot:run "-Dspring-boot.run.profiles=demo"
-```
-
-### Frontend
+### 1. Frontend
 
 ```powershell
 cd frontend
@@ -37,64 +40,115 @@ npm install
 npm run dev
 ```
 
-The frontend runs on `http://localhost:5173`.
+Frontend runs at `http://localhost:5173`.
 
-### Docker
+### 2. Node/Express Backend
 
 ```powershell
-docker compose up --build
+cd backend-node
+copy .env.example .env
+npm install
+npm run dev
 ```
 
-Frontend: `http://localhost:3000`  
-Backend: `http://localhost:8080`  
-PostgreSQL: `localhost:5432`
+API runs at `http://localhost:4000`.
 
-## Demo Accounts
+Demo accounts:
 
-On first startup, the backend seeds:
-
-| Email | Password | Role |
+| Role | Email | Password |
 | --- | --- | --- |
-| admin@taskflow.dev | Admin@123 | ADMIN |
-| manager@taskflow.dev | Manager@123 | MANAGER |
-| user@taskflow.dev | User@123 | USER |
+| Admin | admin@chainvote.dev | Admin@123 |
+| Organizer | officer@chainvote.dev | Officer@123 |
+| Voter | voter@chainvote.dev | Voter@123 |
 
-## Free Public Deployment
+### 3. Smart Contract With Ganache
 
-GitHub Pages or Firebase Hosting can host the React frontend for free, but static hosting cannot run the Spring Boot backend. A free/low-cost public setup is:
+Start Ganache on `http://127.0.0.1:7545`, then:
 
-- Frontend: Firebase Hosting or GitHub Pages
-- Backend: Google App Engine Standard, Render, Fly.io, or another Java-capable tier
-- Database: Neon or Supabase PostgreSQL
-
-Set these environment variables for the backend host:
-
-```text
-DATABASE_URL=jdbc:postgresql://HOST:5432/DB
-DATABASE_USERNAME=...
-DATABASE_PASSWORD=...
-JWT_SECRET=replace-with-a-long-random-secret
-ALLOWED_ORIGINS=https://YOUR_GITHUB_USERNAME.github.io
+```powershell
+cd smart-contracts
+npm install
+npm run compile
+npm run deploy:ganache
 ```
 
-For GitHub Pages, set this repository secret:
+Copy the deployed contract address into `backend-node/.env` as `VOTING_CONTRACT_ADDRESS`.
+
+## AI ChatBot
+
+The homepage and dashboard include ChatBot with an "Ask About Voting" search box. Without an API key, it uses a platform-aware local fallback for realistic answers about voters, organizers, audit trails, winners, blockchain receipts, and deployment. To enable real LLM responses:
 
 ```text
-VITE_API_BASE_URL=https://YOUR_BACKEND_HOST
+OPENAI_API_KEY=your_key_here
 ```
 
-Then enable GitHub Pages from GitHub Actions in the repository settings.
+Then restart the backend.
 
-For Google/Firebase deployment, see [docs/GOOGLE_DEPLOY.md](docs/GOOGLE_DEPLOY.md).
+## GitHub Showcase Deployment
 
-## Zero-Cost Portfolio Demo
+### 1. Create a GitHub repository
 
-For a public portfolio showcase with no backend cost, build the frontend in demo mode:
+1. Go to GitHub and create a new repository, for example `chainvote-blockchain-voting-system`.
+2. Keep it public for portfolio visibility.
+3. Do not initialize it with a README if this local project already has one.
+
+### 2. Push this project
+
+```powershell
+git init
+git add .
+git commit -m "Build ChainVote blockchain voting system"
+git branch -M main
+git remote add origin https://github.com/YOUR_USERNAME/chainvote-blockchain-voting-system.git
+git push -u origin main
+```
+
+If the repository already exists locally with Git history, only run:
+
+```powershell
+git remote add origin https://github.com/YOUR_USERNAME/chainvote-blockchain-voting-system.git
+git push -u origin main
+```
+
+### 3. Deploy the frontend on GitHub Pages
+
+This project already includes the `gh-pages` package and deploy scripts in `frontend/package.json`.
+
+Then deploy:
 
 ```powershell
 cd frontend
-$env:VITE_DEMO_MODE="true"
-npm run build
+$env:VITE_BASE_PATH="/chainvote-blockchain-voting-system/"
+npm run deploy
 ```
 
-The demo stores sample users and tasks in the visitor's browser localStorage. It is ideal for a public live demo link, while the full Spring Boot + PostgreSQL backend remains available for local development and production deployment.
+In GitHub, open **Settings > Pages** and choose the `gh-pages` branch.
+
+### 4. Backend showcase option
+
+For a portfolio demo, the frontend already includes browser demo data. For a live API demo:
+
+1. Push `backend-node/` to the same repo.
+2. Deploy it to Render, Railway, Fly.io, or another Node.js host.
+3. Set environment variables from `backend-node/.env.example`.
+4. Set `VITE_API_BASE_URL` in the frontend deployment to your backend URL.
+
+### 5. Smart contract showcase option
+
+For local blockchain proof:
+
+```powershell
+cd smart-contracts
+npm install
+npm run compile
+npm run deploy:ganache
+```
+
+Add the deployed contract address to the README or your portfolio project description.
+
+## Portfolio Talking Points
+
+- Smart-contract design: immutable vote events, voter eligibility, candidate registry, status transitions
+- Backend design: JWT auth, role-based routes, verified voters, organizer-only election creation and closing
+- Frontend design: realistic election UI, wallet interaction, live audit panel, winner announcements, responsive layout
+- AI integration: in-product assistant for election workflow and deployment guidance
